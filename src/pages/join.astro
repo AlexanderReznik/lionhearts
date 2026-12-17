@@ -128,12 +128,13 @@ const { sessions } = await getSessions(import.meta.env.GOOGLE_SHEET_ID);
             </select>
           </div>
           <div class="join-form__field join-form__field--full">
-            <label for="message">Anything else you'd like us to know? <span class="join-form__optional">(optional)</span></label>
+            <label for="message">What are you looking for?</label>
             <textarea
               id="message"
               name="message"
               rows="4"
-              placeholder="Tell us about yourself, your volleyball background, what you're looking for..."
+              placeholder="A team, training, casual games? Tell us a bit about yourself."
+              required
             ></textarea>
           </div>
         </div>
@@ -159,6 +160,14 @@ const { sessions } = await getSessions(import.meta.env.GOOGLE_SHEET_ID);
 
   </div>
 </BaseLayout>
+
+<script>
+  // `required` alone accepts a whitespace-only message.
+  const message = document.querySelector<HTMLTextAreaElement>('#message');
+  message?.addEventListener('input', () => {
+    message.setCustomValidity(message.value.trim() ? '' : 'Please tell us what you’re looking for.');
+  });
+</script>
 
 <style>
   /* Web3Forms honeypot — hidden from people, present for bots. */
