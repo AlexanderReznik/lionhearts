@@ -17,6 +17,18 @@ interface Props {
 }
 
 const { slides } = Astro.props;
+
+// Slides after the first ship inside <template> so the browser doesn't fetch
+// them on page load: the stacked slides all sit in the viewport, so
+// loading="lazy" can't defer them. The script clones each one in ahead of its
+// turn, keeping the current and next slide loaded, then fetches the rest in
+// the background.
+const pictureProps = {
+  formats: ['avif', 'webp'] as ('avif' | 'webp')[],
+  widths: [640, 960, 1280, 1920, 2560],
+  sizes: '100vw',
+  loading: 'eager' as const,
+};
 ---
 
 <section
@@ -33,15 +45,13 @@ const { slides } = Astro.props;
         ]}
         data-index={i}
       >
-        <Picture
-          src={slide.image}
-          formats={['avif', 'webp']}
-          widths={[640, 960, 1280, 1920, 2560]}
-          sizes="100vw"
-          alt={slide.alt}
-          loading={i === 0 ? 'eager' : 'lazy'}
-          {...(i === 0 ? { fetchpriority: 'high' as const } : {})}
-        />
+        {i === 0 ? (
+          <Picture src={slide.image} alt={slide.alt} {...pictureProps} fetchpriority="high" />
+        ) : (
+          <template data-hero-picture>
+            <Picture src={slide.image} alt={slide.alt} {...pictureProps} />
+          </template>
+        )}
       </div>
     ))}
   </div>
@@ -73,21 +83,22 @@ const { slides } = Astro.props;
     </div>
   </div>
 
-  <!-- Carousel label + dots -->
-  <div class="hero__carousel-label" id="carousel-label" aria-live="polite">
-    {slides[0] && `01 / ${String(slides.length).padStart(2,'0')} · ${slides[0].label}`}
-  </div>
+  <div class="hero__controls">
+    <div class="hero__carousel-label" id="carousel-label" aria-live="polite">
+      {slides[0] && `01 / ${String(slides.length).padStart(2,'0')} · ${slides[0].label}`}
+    </div>
 
-  <div class="hero__dots" role="tablist" aria-label="Carousel slides">
-    {slides.map((_, i) => (
-      <button
-        class:list={['hero__dot', { 'hero__dot--active': i === 0 }]}
-        role="tab"
-        aria-selected={i === 0}
-        aria-label={`Slide ${i + 1}`}
-        data-slide={i}
-      />
-    ))}
+    <div class="hero__dots" role="tablist" aria-label="Carousel slides">
+      {slides.map((_, i) => (
+        <button
+          class:list={['hero__dot', { 'hero__dot--active': i === 0 }]}
+          role="tab"
+          aria-selected={i === 0}
+          aria-label={`Slide ${i + 1}`}
+          data-slide={i}
+        />
+      ))}
+    </div>
   </div>
 </section>
 
@@ -200,14 +211,22 @@ const { slides } = Astro.props;
   .hero__ctas .btn { justify-content: center; }
 
   /* ── Carousel controls ── */
-  .hero__carousel-label {
+  /* One row, so a long credit wraps short of the dots' tap targets however
+     many slides there are. */
+  .hero__controls {
     position: absolute;
     bottom: 28px;
     left: var(--page-px);
-    /* Stops short of the dots row (88px wide) so a long credit wraps instead of
-       running underneath the dots' tap targets on narrow screens. */
-    right: calc(var(--page-px) + 88px + 16px);
+    right: var(--page-px);
     z-index: 3;
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+  }
+
+  .hero__carousel-label {
+    flex: 1;
+    min-width: 0;
     color: rgba(255,255,255,0.5);
     font-size: var(--text-eyebrow);
     letter-spacing: var(--tracking-wide);
@@ -215,10 +234,7 @@ const { slides } = Astro.props;
   }
 
   .hero__dots {
-    position: absolute;
-    bottom: 28px;
-    right: var(--page-px);
-    z-index: 3;
+    flex: none;
     display: flex;
     gap: 10px;
     align-items: center;
@@ -284,14 +300,56 @@ const { slides } = Astro.props;
 
   if (slides.length > 0) {
     let current = 0;
-    let timer: ReturnType<typeof setInterval> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let playing = false;
+    let switching = false;
+    let latestRequest = 0;
+    const ready = new Map<number, Promise<void>>();
 
-    function goTo(n: number) {
+    function load(i: number): Promise<void> {
+      const pending = ready.get(i);
+      if (pending) return pending;
+      const template = slides[i].querySelector<HTMLTemplateElement>('template[data-hero-picture]');
+      if (template) template.replaceWith(template.content.cloneNode(true));
+      const img = slides[i].querySelector('img');
+      // Not img.decode(): it can wait for a paint, so it stalls while the page
+      // isn't rendering. A failed image counts as ready so it can't stall the
+      // carousel either.
+      const promise = !img || (!template && img.complete)
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            img.addEventListener('load', () => resolve(), { once: true });
+            img.addEventListener('error', () => resolve(), { once: true });
+          });
+      ready.set(i, promise);
+      return promise;
+    }
+
+    // Waits for the target to finish loading before switching, so a slide
+    // never fades in blank; the latest request wins if several overlap, and
+    // autoplay holds off until it lands so it can't override a tap.
+    function goTo(n: number, { auto = false } = {}) {
+      const target = (n + slides.length) % slides.length;
+      const request = ++latestRequest;
+      switching = true;
+      clearTimeout(timer);
+      load(target).then(() => {
+        if (request !== latestRequest) return;
+        switching = false;
+        if (!auto || playing) {
+          show(target);
+          load((target + 1) % slides.length);
+        }
+        schedule();
+      });
+    }
+
+    function show(target: number) {
       slides[current].classList.remove('hero__slide--active');
       dots[current].classList.remove('hero__dot--active');
       dots[current].setAttribute('aria-selected', 'false');
 
-      current = (n + slides.length) % slides.length;
+      current = target;
 
       slides[current].classList.add('hero__slide--active');
       dots[current].classList.add('hero__dot--active');
@@ -304,13 +362,22 @@ const { slides } = Astro.props;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+    // A one-shot timer re-armed after every switch, so each slide gets its full
+    // 5s on screen even when it had to wait for its image.
+    function schedule() {
+      clearTimeout(timer);
+      timer = playing && !switching ? setTimeout(() => goTo(current + 1, { auto: true }), 5000) : undefined;
+    }
+
     function startTimer() {
       if (slides.length < 2 || reducedMotion.matches) return;
-      timer = setInterval(() => goTo(current + 1), 5000);
+      playing = true;
+      schedule();
     }
 
     function stopTimer() {
-      if (timer) { clearInterval(timer); timer = undefined; }
+      playing = false;
+      schedule();
     }
 
     function resetTimer() {
@@ -344,6 +411,22 @@ const { slides } = Astro.props;
     section?.addEventListener('focusout', (e) => {
       if (!section.contains(e.relatedTarget as Node)) resetTimer();
     });
+
+    // Fetches the remaining slides one at a time, always the first unloaded one
+    // after the current slide, so the next slide is never queued behind others.
+    async function preloadRest() {
+      for (;;) {
+        const nextUnloaded = Array.from({ length: slides.length - 1 }, (_, k) => (current + 1 + k) % slides.length)
+          .find((i) => !ready.has(i));
+        if (nextUnloaded === undefined) return;
+        await load(nextUnloaded);
+      }
+    }
+
+    // Starts after the first slide (the LCP image) and the rest of the page
+    // have loaded, so background fetches never compete with them.
+    if (document.readyState === 'complete') preloadRest();
+    else window.addEventListener('load', preloadRest, { once: true });
 
     startTimer();
   }
