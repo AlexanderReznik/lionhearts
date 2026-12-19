@@ -16,11 +16,12 @@ import { INSTAGRAM_URL, FACEBOOK_URL, WHATSAPP_URL, SITE_URL } from '../data/clu
 // which generates AVIF + WebP + JPEG variants at 640/960/1280/1920/2560 widths.
 // Drop your real photos into src/assets/hero/ and swap the imports below.
 // See human-todo.md § 11 for size/format guidance.
-import vinariusHug from '../assets/hero/vinarius_hug.jpg';
+import beatsCelebration from '../assets/hero/beats_celebration.jpg';
 import vinariusCelebration from '../assets/hero/vinarius_celebration.jpg';
+import predatorsHuddle from '../assets/hero/predators_huddle.jpg';
+import womensCelebration from '../assets/hero/womens_celebration.jpg';
 import vinariusSet from '../assets/hero/vinarius_set.jpg';
-import martynasDig from '../assets/hero/martynas_dig.jpg';
-import catsCelebration from '../assets/hero/cats_celebration.jpg';
+import vinariusPoint from '../assets/hero/vinarius_point.jpg';
 
 // Homepage build-time data. Three independent sheet reads, fetched in parallel:
 //   • tryouts  — pre-season tryouts shared by the promo card (empty = nothing).
@@ -35,29 +36,35 @@ const [tryouts, { sessions }, { sessions: juniors }] = await Promise.all([
 
 const heroSlides = [
   {
+    image: beatsCelebration,
+    label: "Photo by Michal Kocián",
+    alt: 'Lionhearts Beats players celebrating together on court',
+    focus: 'center-left' as const,
+  },
+  {
     image: vinariusCelebration,
     label: 'Photo by Nathaniel Macrae',
     alt: 'Lionhearts women celebrating a point at an NVL Super League volleyball match',
   },
   {
-    image: catsCelebration,
-    label: 'Photo by Carl Moller',
-    alt: 'Lionhearts players in action during a volleyball match',
-  },
-  {
-    image: martynasDig,
+    image: predatorsHuddle,
     label: "Photo by Michal Kocián",
-    alt: 'Lionhearts men’s player digging the ball during a volleyball match',
+    alt: 'Lionhearts Predators men huddling together during a match',
   },
   {
-    image: vinariusHug,
-    label: 'Photo by Nathaniel Macrae',
-    alt: 'Lionhearts players celebrating together during a volleyball match',
+    image: womensCelebration,
+    label: "Photo by Michal Kocián",
+    alt: 'Lionhearts women roaring in celebration after winning a point',
   },
   {
     image: vinariusSet,
     label: 'Photo by Nathaniel Macrae',
     alt: 'Lionhearts setter rising for a set during a volleyball match',
+  },
+  {
+    image: vinariusPoint,
+    label: 'Photo by Ayodeji Balogun',
+    alt: 'Lionhearts Vinarius players celebrating a point at an NVL Super League match',
   },
 ];
 

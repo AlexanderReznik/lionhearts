@@ -9,7 +9,7 @@ interface Slide {
   alt: string;
   /** Horizontal focal point for the cover-crop (matters on narrow/portrait
    *  screens where the landscape photo is cropped left/right). Default center. */
-  focus?: 'left' | 'center' | 'right';
+  focus?: 'left' | 'center-left' | 'center' | 'center-right' | 'right';
 }
 
 interface Props {
@@ -127,8 +127,10 @@ const { slides } = Astro.props;
 
   /* Per-slide focal point for the cover-crop (default is centre). Chooses which
      part stays in frame when the landscape photo is cropped on narrow screens. */
-  .hero__slide--focus-left :global(img)  { object-position: left center; }
-  .hero__slide--focus-right :global(img) { object-position: right center; }
+  .hero__slide--focus-left :global(img)         { object-position: left center; }
+  .hero__slide--focus-center-left :global(img)  { object-position: 30% center; }
+  .hero__slide--focus-center-right :global(img) { object-position: 70% center; }
+  .hero__slide--focus-right :global(img)        { object-position: right center; }
 
   /* ── Overlays ── */
   .hero__texture {
