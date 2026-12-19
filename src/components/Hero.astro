@@ -202,6 +202,9 @@ const { slides } = Astro.props;
     position: absolute;
     bottom: 28px;
     left: var(--page-px);
+    /* Stops short of the dots row (88px wide) so a long credit wraps instead of
+       running underneath the dots' tap targets on narrow screens. */
+    right: calc(var(--page-px) + 88px + 16px);
     z-index: 3;
     color: rgba(255,255,255,0.5);
     font-size: var(--text-eyebrow);
@@ -215,18 +218,28 @@ const { slides } = Astro.props;
     right: var(--page-px);
     z-index: 3;
     display: flex;
-    gap: 6px;
+    gap: 10px;
     align-items: center;
   }
 
   .hero__dot {
+    position: relative;
     width: 6px;
     height: 6px;
     border-radius: 50%;
     background: rgba(255,255,255,0.2);
     border: none;
     padding: 0;
+    cursor: pointer;
     transition: width 0.25s, background 0.25s, border-radius 0.25s;
+  }
+
+  /* Same hit-area recipe as PhotoCarousel: the inset is half the row gap, so
+     the targets tile the whole row with no dead space and never overlap. */
+  .hero__dot::after {
+    content: '';
+    position: absolute;
+    inset: -14px -5px;
   }
 
   .hero__dot--active {
@@ -246,7 +259,7 @@ const { slides } = Astro.props;
 
   @media (max-width: 768px) {
     .hero__content {
-      padding-bottom: 48px;
+      padding-bottom: 72px;   /* clears a two-line carousel label */
     }
 
     .hero__ctas {
@@ -257,10 +270,12 @@ const { slides } = Astro.props;
 </style>
 
 <script>
+  import { swipeStep } from '../lib/swipe';
+
   const slides = document.querySelectorAll<HTMLElement>('.hero__slide');
   const dots = document.querySelectorAll<HTMLButtonElement>('.hero__dot');
   const label = document.getElementById('carousel-label');
-  const section = document.querySelector('.hero');
+  const section = document.querySelector<HTMLElement>('.hero');
 
   const labelsScript = document.querySelector<HTMLScriptElement>('script[data-hero-labels]');
   const slideLabels: string[] = labelsScript ? JSON.parse(labelsScript.textContent ?? '[]') : [];
@@ -285,7 +300,10 @@ const { slides } = Astro.props;
       }
     }
 
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
     function startTimer() {
+      if (slides.length < 2 || reducedMotion.matches) return;
       timer = setInterval(() => goTo(current + 1), 5000);
     }
 
@@ -302,6 +320,22 @@ const { slides } = Astro.props;
       dot.addEventListener('click', () => { goTo(i); resetTimer(); });
     });
 
+    let touchStart: { x: number; y: number } | null = null;
+
+    section?.addEventListener('touchstart', (e) => {
+      touchStart = e.touches.length === 1
+        ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
+        : null;
+    }, { passive: true });
+
+    section?.addEventListener('touchend', (e) => {
+      if (!touchStart) return;
+      const end = e.changedTouches[0];
+      const step = swipeStep(end.clientX - touchStart.x, end.clientY - touchStart.y);
+      touchStart = null;
+      if (step !== 0) { goTo(current + step); resetTimer(); }
+    }, { passive: true });
+
     section?.addEventListener('mouseenter', stopTimer);
     section?.addEventListener('mouseleave', resetTimer);
     section?.addEventListener('focusin', stopTimer);
@@ -309,7 +343,6 @@ const { slides } = Astro.props;
       if (!section.contains(e.relatedTarget as Node)) resetTimer();
     });
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (slides.length > 1 && !prefersReduced) startTimer();
+    startTimer();
   }
 </script>
