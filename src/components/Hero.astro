@@ -85,7 +85,7 @@ const pictureProps = {
 
   <div class="hero__controls">
     <div class="hero__carousel-label" id="carousel-label" aria-live="polite">
-      {slides[0] && `01 / ${String(slides.length).padStart(2,'0')} · ${slides[0].label}`}
+      {slides[0]?.label}
     </div>
 
     <div class="hero__dots" role="tablist" aria-label="Carousel slides">
@@ -360,7 +360,7 @@ const pictureProps = {
       dots[current].setAttribute('aria-selected', 'true');
 
       if (label && slideLabels[current]) {
-        label.textContent = `${String(current + 1).padStart(2,'0')} / ${String(slides.length).padStart(2,'0')} · ${slideLabels[current]}`;
+        label.textContent = slideLabels[current];
       }
     }
 
