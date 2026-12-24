@@ -34,6 +34,7 @@ import china from '../assets/flags/china.svg';
 import usa from '../assets/flags/usa.svg';
 import nigeria from '../assets/flags/nigeria.svg';
 import montenegro from '../assets/flags/montenegro.svg';
+import poland from '../assets/flags/poland.svg';
 
 export interface Flag {
   /** Display name in members' own wording — used as alt and title text. */
@@ -71,4 +72,5 @@ export const flags: Flag[] = [
   { name: 'USA', src: usa },
   { name: 'Nigeria', src: nigeria },
   { name: 'Montenegro', src: montenegro },
+  { name: 'Poland', src: poland },
 ];
